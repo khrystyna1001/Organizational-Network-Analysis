@@ -55,7 +55,28 @@ const busy = (action) => async (event) => {
 };
 
 // ------------------------------------------------------------------ state
+const TABS = ["overview", "network", "recs", "people"];
+function showTab(name, { focus = false } = {}) {
+  if (!TABS.includes(name)) name = "overview";
+  state.tab = name;
+  for (const b of document.querySelectorAll("#board-tabs .btab")) {
+    const on = b.dataset.tab === name;
+    b.classList.toggle("on", on); b.setAttribute("aria-selected", String(on));
+    if (on && focus) b.focus();
+  }
+  for (const pane of document.querySelectorAll(".tabpane")) pane.hidden = pane.dataset.tabpane !== name;
+  if (name === "network" && state.board && state.graphStale !== false) renderGraphPanel();
+  else if (name === "network" && state.board) fitGraph();
+}
+$("board-tabs").addEventListener("click", (e) => { const b = e.target.closest(".btab"); if (b) showTab(b.dataset.tab); });
+$("board-tabs").addEventListener("keydown", (e) => {
+  const i = TABS.indexOf(state.tab);
+  if (e.key === "ArrowRight") { e.preventDefault(); showTab(TABS[(i + 1) % TABS.length], { focus: true }); }
+  if (e.key === "ArrowLeft") { e.preventDefault(); showTab(TABS[(i + TABS.length - 1) % TABS.length], { focus: true }); }
+});
+
 const state = {
+  tab: "overview", graphStale: true,
   boards: [], boardId: null, board: null,
   nodes: [], connections: [], analysis: null, recs: [],
   byId: new Map(), metrics: new Map(), reportsOf: new Map(), bossOf: new Map(), ranked: [],
@@ -479,13 +500,15 @@ function renderKpis() {
   const hot = (analysis?.bottlenecks ?? []).map((id) => byId.get(id)).filter(Boolean);
   const names = hot.slice(0, 3).map((n) => n.name).join(", ") || (analysis ? "none detected" : "run the analysis");
   $("kpis").replaceChildren(
-    kpi("People", nodes.length, `in ${departments} departments`, `${connections.length} reporting lines`, "#00D2FF"),
-    kpi("Network density", fmtB(density), "of possible links", "lower = more hierarchical", "#6366F1", "#C0C1FF"),
-    kpi("Span of control", span.toFixed(1), "directs / manager", `${spans.length} managers`, "#10B981", "#69F6B9"),
-    kpi("Critical bottlenecks", analysis ? hot.length : "–", "friction hubs", names, "#F43F5E", "#FFB4AB"));
+    kpi("People", nodes.length, `in ${departments} departments`, `${connections.length} reporting lines`, "#4F46E5"),
+    kpi("Network density", fmtB(density), "of possible links", "lower = more hierarchical", "#0EA5E9"),
+    kpi("Span of control", span.toFixed(1), "directs / manager", `${spans.length} managers`, "#10B981"),
+    kpi("Critical bottlenecks", analysis ? hot.length : "–", "friction hubs", names, "#E11D48"));
 }
 
 function renderGraphPanel() {
+  if (state.tab !== "network") { state.graphStale = true; return; }  // a hidden canvas has no size; draw when shown
+  state.graphStale = false;
   const { nodes, connections, metrics, analysis } = state;
   const shown = limitNodes(nodes, connections, metrics);
   renderGraph($("graph"), {
@@ -520,8 +543,8 @@ $("zoom-seg").addEventListener("click", (e) => {
 function selectPerson(id, { scroll = false } = {}) {
   state.selected = id;
   renderInspector();
+  if (scroll) showTab("network");   // from the roster: jump to the picture
   selectInGraph(id);
-  if (scroll) $("inspector").scrollIntoView({ behavior: "smooth", block: "center" });
 }
 
 function microBox(label, value, sub, valueStyle = "") {
@@ -557,7 +580,7 @@ function renderInspector() {
     h("div", { class: "micro-grid" },
       microBox("Direct reports", directs.length, "span of control"),
       microBox("Reports to", boss ? boss.name : "— (top)", boss ? boss.title : "no supervisor", "font-size:14px"),
-      m ? microBox("Betweenness", fmtB(m.betweenness), `rank ${ranked.findIndex((n) => n.id === p.id) + 1} of ${nodes.length}`, "color:#A5E7FF;font-family:var(--mono)") : null,
+      m ? microBox("Betweenness", fmtB(m.betweenness), `rank ${ranked.findIndex((n) => n.id === p.id) + 1} of ${nodes.length}`, "color:var(--ac);font-family:var(--mono)") : null,
       m ? microBox("In / out links", `${m.in_degree} / ${m.out_degree}`, "incoming / outgoing", "font-family:var(--mono)") : null));
   if (!m) box.append(h("p", { class: "hint" }, "Run the analysis to see centrality metrics for this person."));
   if (directs.length) {
@@ -580,7 +603,7 @@ function renderRanking() {
     const m = metrics.get(n.id);
     box.append(h("div", { class: "rank-row clickable", onclick: () => selectPerson(n.id) },
       h("div", { class: "head" }, h("span", {}, n.name), h("span", { class: "mono muted small" }, fmtB(m.betweenness))),
-      h("div", { class: "bar" }, h("i", { style: `width:${Math.round((100 * m.betweenness) / max)}%;background:${m.is_bottleneck ? BOTTLENECK : "#00D2FF"}` }))));
+      h("div", { class: "bar" }, h("i", { style: `width:${Math.round((100 * m.betweenness) / max)}%;background:${m.is_bottleneck ? BOTTLENECK : "#4F46E5"}` }))));
   }
 }
 
@@ -591,6 +614,8 @@ function renderRecs() {
   $("recs-count").hidden = !recs.length;
   $("recs-count").textContent = pending ? `${pending} awaiting your decision` : `${recs.length} answered`;
   $("recs-count").className = `count ${pending ? "pending" : ""}`;
+  $("tab-recs-count").hidden = !pending;
+  $("tab-recs-count").textContent = String(pending);
   if (!analysis) { box.replaceChildren(h("p", { class: "hint" }, "Run an analysis first.")); return; }
   if (!recs.length) { box.replaceChildren(h("p", { class: "hint" }, "None yet – they are generated automatically after the analysis, or press “Insights”.")); return; }
   const chips = { Delivered: "info", Approved: "ok", Rejected: "mut" };

@@ -1,7 +1,7 @@
 // Network view on vis-network (vendored in vendor/). No data is ever put in innerHTML.
-export const BG = "#0A0E15";
-export const BOTTLENECK = "#F43F5E";
-const PALETTE = ["#00D2FF", "#6366F1", "#10B981", "#A78BFA", "#F59E0B", "#94A3B8", "#2DD4BF", "#F472B6", "#60A5FA", "#A3E635"];
+export const BG = "#FFFFFF";
+export const BOTTLENECK = "#E11D48";
+const PALETTE = ["#4F46E5", "#0EA5E9", "#10B981", "#8B5CF6", "#F59E0B", "#64748B", "#14B8A6", "#EC4899", "#3B82F6", "#84CC16"];
 export const MAX_NODES = 400;
 
 export function departmentColors(nodes) {
@@ -43,24 +43,25 @@ export function suggestedLayout(nodes, connections) {
 
 function options(hierarchy) {
   const o = {
-    nodes: { shape: "dot", borderWidth: 2, borderWidthSelected: 4,
-      font: { color: "#e8ecff", size: 15, face: "Inter, sans-serif", strokeWidth: 4, strokeColor: BG }, shadow: { enabled: false } },
+    nodes: { shape: "dot", borderWidth: 0, borderWidthSelected: 3, shadow: { enabled: false },
+      font: { color: "#475467", size: 13, face: "Inter, sans-serif", strokeWidth: 3, strokeColor: "#FFFFFF" },
+      chosen: { node: (v, id, selected, hovering) => { if (hovering) v.size *= 1.18; } } },
     edges: {
-      arrows: { to: { enabled: true, scaleFactor: 0.45 } },
-      color: { color: "rgba(148,163,184,0.42)", highlight: "#00D2FF", hover: "#00D2FF" },
-      width: 1.2, selectionWidth: 2.2,
-      smooth: hierarchy ? { enabled: true, type: "cubicBezier", forceDirection: "vertical", roundness: 0.55 }
-                        : { enabled: true, type: "continuous", roundness: 0.2 },
+      arrows: { to: { enabled: false } },            // the layout already shows who reports to whom
+      color: { color: "#C6CCDD", highlight: "#4F46E5", hover: "#8B93AE", inherit: false, opacity: 1 },
+      width: 1.1, selectionWidth: 1.6, hoverWidth: 0.4,
+      smooth: hierarchy ? { enabled: true, type: "cubicBezier", forceDirection: "vertical", roundness: 0.5 }
+                        : { enabled: true, type: "continuous", roundness: 0.15 },
     },
-    interaction: { hover: true, hoverConnectedEdges: true, tooltipDelay: 60, navigationButtons: false, keyboard: { enabled: true }, zoomSpeed: 0.6 },
+    interaction: { hover: true, hoverConnectedEdges: true, tooltipDelay: 80, navigationButtons: false, keyboard: { enabled: true }, zoomSpeed: 0.6 },
   };
   if (hierarchy) {
     o.layout = { hierarchical: { enabled: true, direction: "UD", sortMethod: "directed", shakeTowards: "roots",
-      levelSeparation: 170, nodeSpacing: 110, treeSpacing: 150 } };
+      levelSeparation: 170, nodeSpacing: 70, treeSpacing: 90 } };
     o.physics = { enabled: false };
   } else {
     o.physics = { solver: "forceAtlas2Based",
-      forceAtlas2Based: { gravitationalConstant: -70, centralGravity: 0.012, springLength: 110, springConstant: 0.06, damping: 0.5 },
+      forceAtlas2Based: { gravitationalConstant: -60, centralGravity: 0.015, springLength: 90, springConstant: 0.05, damping: 0.55 },
       stabilization: { iterations: 250 } };
   }
   return o;
@@ -85,13 +86,12 @@ export function renderGraph(container, { nodes, connections, metrics, hierarchy,
       label: showLabel ? n.name : " ",
       title: `${n.name}\n${n.title} · ${n.department.trim()}` +
         (m ? `\nBetweenness ${m.betweenness.toFixed(4)} · in ${m.in_degree} · out ${m.out_degree}` : "") + (hot ? "\nBOTTLENECK" : ""),
-      size: metrics.size ? 12 + 26 * Math.sqrt((m?.betweenness ?? 0) / maxB) : 16,
-      color: { background: base, border: hot ? "#ffffff" : "rgba(255,255,255,0.55)",
-        highlight: { background: base, border: "#ffffff" }, hover: { background: base, border: "#ffffff" } },
+      size: metrics.size ? 9 + 20 * Math.sqrt((m?.betweenness ?? 0) / maxB) : 12,
+      color: { background: base, border: "#1B2033", highlight: { background: base, border: "#1B2033" }, hover: { background: base, border: base } },
     };
     if (hot) {
-      item.shadow = { enabled: true, color: "rgba(244,63,94,0.55)", size: 20, x: 0, y: 0 };
-      item.font = { color: "#ffffff", size: 17, face: "Inter, sans-serif", bold: true, strokeWidth: 5, strokeColor: BG };
+      item.shadow = { enabled: true, color: "rgba(225,29,72,0.22)", size: 16, x: 0, y: 0 };   // soft halo, no hard ring
+      item.font = { color: "#9F1239", size: 14, face: "Inter, sans-serif", bold: true, strokeWidth: 3, strokeColor: "#FFFFFF" };
     }
     return item;
   });
